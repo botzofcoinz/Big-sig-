@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>No-Wick Retest · Liquidity, Structure & Averages Scanner</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: #0b0f19;
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 24px 16px;
+      display: flex;
+      justify-content: center;
+    }
+    .container { width: 100%; max-width: 920px; }
+    h1 { font-size: 1.7rem; margin-bottom: 8px; color: #f8fafc; }
+    .subtitle { color: #94a3b8; margin-bottom: 20px; font-size: 0.95rem; }
+    .controls {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .input-group { display: flex; flex-direction: column; gap: 6px; }
+    .symbols-group { flex: 3; min-width: 240px; }
+    .tf-group { flex: 1; min-width: 110px; }
+    .rr-group { flex: 1; min-width: 110px; }
+    label { font-size: 0.85rem; color: #cbd5e1; font-weight: 600; }
+    input, select {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #f8fafc;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: #3b82f6; }
+    button {
+      width: 100%;
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 13px;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-bottom: 20px;
+      transition: background 0.15s;
+    }
+    button:hover { background: #1d4ed8; }
+    button:disabled { background: #475569; cursor: not-allowed; }
+    .header-box {
+      background: #1e293b;
+      padding: 14px 16px;
+      border-radius: 10px;
+      margin-bottom: 18px;
+      line-height: 1.5;
+    }
+    .card {
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+      background: #0f172a;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .card-long { border: 2px solid #16a34a; }
+    .card-short { border: 2px solid #dc2626; }
+    .card-low-rr { border-style: dashed; opacity: 0.85; }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .badge {
+      background: #eab308;
+      color: #000;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 0.85em;
+      font-weight: bold;
+    }
+    .badge-warn { background: #f97316; color: #fff; }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 0.95em;
+    }
+    .confluence-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: #1e293b;
+      border-radius: 8px;
+      font-size: 0.82em;
+      color: #cbd5e1;
+      line-height: 1.55;
+    }
+    .tag {
+      display: inline-block;
+      background: #334155;
+      color: #e2e8f0;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 0.9em;
+      margin-right: 4px;
+    }
+    .footer-logic {
+      margin-top: 28px;
+      padding-top: 16px;
+      border-top: 1px solid #1e293b;
+      color: #94a3b8;
+      font-size: 0.9rem;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🔥 No-Wick Retest · Liquidity, Structure & Averages</h1>
+    <p class="subtitle">Combines <b>Swing Highs/Lows</b>, <b>EMA 50/200 & VWAP</b>, and <b>Live Order Book Walls</b> to prevent stop-hunts and front-run realistic TPs.</p>
+
+    <div class="controls">
+      <div class="input-group symbols-group">
+        <label for="symbols">Symbols (comma separated)</label>
+        <input id="symbols" type="text" value="XRP/USDT, BTC/USDT, ETH/USDT, SOL/USDT, DOGE/USDT, LINK/USDT, HYPE/USDT, ZEC/USDT, AVAX/USDT, SUI/USDT, BNB/USDT, ADA/USDT, NEAR/USDT, APT/USDT, INJ/USDT, TIA/USDT, FET/USDT, RENDER/USDT, WIF/USDT, PEPE/USDT, TSLA/USDT, NVDA/USDT, AAPL/USDT, AMZN/USDT, META/USDT, GOOGL/USDT, MSFT/USDT, COIN/USDT" />
+      </div>
+      <div class="input-group tf-group">
+        <label for="timeframe">Timeframe</label>
+        <select id="timeframe">
+          <option value="1m">1m</option>
+          <option value="5m">5m</option>
+          <option value="15m" selected>15m</option>
+          <option value="30m">30m</option>
+          <option value="1h">1h</option>
+        </select>
+      </div>
+      <div class="input-group rr-group">
+        <label for="minRR">Min RR Filter</label>
+        <select id="minRR">
+          <option value="0">Show All</option>
+          <option value="1.2">≥ 1.2R</option>
+          <option value="1.5" selected>≥ 1.5R</option>
+          <option value="2.0">≥ 2.0R</option>
+        </select>
+      </div>
+    </div>
+
+    <button id="scanBtn" onclick="runScan()">🔍 Scan Structure + Averages + Order Book</button>
+
+    <div id="output"></div>
+
+    <div class="footer-logic">
+      <b>3-Layer Smart Level Engine</b><br />
+      • <b>Stop Loss Protection:</b> Scans recent Swing Highs/Lows, EMA 50/200, VWAP, and Order Book Walls within <code>0.7×–2.4× ATR</code> behind entry, placing your SL <code>0.2× ATR</code> past the strongest protective barrier.<br />
+      • <b>Take Profit Front-Running:</b> Scans upcoming Swing Highs/Lows, EMA 200, VWAP, and heavy Order Book Walls ahead of entry, picking the <b>nearest major obstacle</b> so you exit before reversals.<br />
+      • <b>Dynamic RR:</b> Automatically calculated from the resulting structural levels.
+    </div>
+  </div>
+
+  <script>
+    // ====================== CONFIG ======================
+    const EPSILON_WICK = 0.04;
+    const TREND_EMA = 50;
+    const SLOW_EMA = 200;
+    const DEFAULT_RR = 2.0;
+    const ATR_PERIOD = 14;
+    const DEFAULT_SL_ATR_MULT = 1.3;
+    const MIN_CANDLE_RANGE_PCT = 0.0004;
+
+    const TF_MAP = {
+      "1m": "Min1",
+      "5m": "Min5",
+      "15m": "Min15",
+      "30m": "Min30",
+      "1h": "Min60"
+    };
+
+    // ====================== FETCHERS ======================
+    async function fetchWithFallback(targetUrl) {
+      const urls = [
+        targetUrl,
+        `https://corsproxy.io{encodeURIComponent(targetUrl)}`
+      ];
+      for (const url of urls) {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const json = await res.json();
+          if (json && json.success && json.data) return json.data;
+        } catch (e) {
+          continue;
+        }
+      }
+      return null;
+    }
+
+    // Fetch 250 candles so EMA 200 and swing structure are accurate
+    async function fetchOHLCV(symbol, timeframe, limit = 250) {
+      const mexcSymbol = symbol.replace("/", "_");
+      const interval = TF_MAP[timeframe] || "Min15";
+      const url = `https://mexc.com{mexcSymbol}?interval=${interval}&limit=${limit}`;
+      const d = await fetchWithFallback(url);
+      if (!d || !d.time) return null;
+
+      const candles = [];
+      for (let i = 0; i < d.time.length; i++) {
+        candles.push({
+          timestamp: d.time[i] * 1000,
+          open: Number(d.open[i]),
+          high: Number(d.high[i]),
+          low: Number(d.low[i]),
+          close: Number(d.close[i]),
+          volume: Number(d.vol[i])
+        });
+      }
+      return candles;
+    }
+
+    async function fetchOrderBook(symbol) {
+      const mexcSymbol = symbol.replace("/", "_");
+      const url = `https://mexc.com{mexcSymbol}`;
+      const d = await fetchWithFallback(url);
+      if (!d || !d.bids || !d.asks) return null;
+      return {
+        bids: d.bids.map(b => ({ price: Number(b[0]), vol: Number(b[1]) })),
+        asks: d.asks.map(a => ({ price: Number(a[0]), vol: Number(a[1]) }))
+      };
+    }
+
+    // ====================== INDICATORS & STRUCTURE ======================
+    function calcEMAArray(candles, period) {
+      const k = 2 / (period + 1);
+      const ema = [candles[0].close];
+      for (let i = 1; i < candles.length; i++) {
+        ema.push(candles[i].close * k + ema[i - 1] * (1 - k));
+      }
+      return ema;
+    }
+
+    function calcRollingVWAP(candles, lookback = 96) {
+      // Rolling 96-bar VWAP (24h on 15m) for intraday anchor
+      const slice = candles.slice(-lookback);
+      let pvSum = 0;
+      let volSum = 0;
+      for (const c of slice) {
+        const typical = (c.high + c.low + c.close) / 3;
+        pvSum += typical * c.volume;
+        volSum += c.volume;
+      }
+      return volSum > 0 ? pvSum / volSum : candles[candles.length - 1].close;
+    }
+
+    function calcATR(candles, period = 14) {
+      const trs = [];
+      for (let i = 1; i < candles.length; i++) {
+        const h = candles[i].high;
+        const l = candles[i].low;
+        const prevC = candles[i - 1].close;
+        trs.push(Math.max(h - l, Math.abs(h - prevC), Math.abs(l - prevC)));
+      }
+      const slice = trs.slice(-period);
+      return slice.reduce((a, b) => a + b, 0) / slice.length;
+    }
+
+    function findSwingLevels(candles, lookback = 80, leftRight = 3) {
+      // Exclude the last 2 bars (signal candle & forming candle)
+      const end = candles.length - 2;
+      const start = Math.max(leftRight, end - lookback);
+      const swingHighs = [];
+      const swingLows = [];
+
+      for (let i = start; i < end - leftRight; i++) {
+        let isHigh = true;
+        let isLow = true;
+        for (let j = 1; j <= leftRight; j++) {
+          if (candles[i].high <= candles[i - j].high || candles[i].high <= candles[i + j].high) {
+            isHigh = false;
+          }
+          if (candles[i].low >= candles[i - j].low || candles[i].low >= candles[i + j].low) {
+            isLow = false;
+          }
+        }
+        if (isHigh) swingHighs.push(candles[i].high);
+        if (isLow) swingLows.push(candles[i].low);
+      }
+      return { swingHighs, swingLows };
+    }
+
